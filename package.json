@@ -4,7 +4,7 @@
   "description": "Move each Critical review point in old code off a pull request, so it never blocks the merge.",
   "license": "MIT",
   "private": true,
-  "repository": "github:tupe12334/rein-old-code-handler",
+  "repository": "github:rein-pdm/rein-old-code-handler",
   "keywords": [
     "rein",
     "rein-program",

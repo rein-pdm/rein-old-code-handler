@@ -1,0 +1,43 @@
+interface Input {
+  /** What the run did with the points. */
+  result: "linked" | "reply_unposted" | "read_failed" | "thread_open";
+  /** One line per point that has a link, or -. */
+  links: string;
+  /** The failed command, or -. */
+  command: string;
+  /** The cause of the failure, or -. */
+  error_text: string;
+  /** The run code, or -. */
+  run_code: string;
+}
+
+/**
+ * The one end text of a run, and the one map of its failures. A caller reads
+ * the "result:" line and the lines after "links:", so they come last.
+ */
+export default function endText({ result, links, command, error_text,
+  run_code }: Input) {
+  switch (result) {
+    case "linked": return `result: ${result}
+links:
+${links}`;
+    case "reply_unposted": return `A 🤖 reply or record comment could not be
+      posted. Failed command: ${command}. Error: ${error_text}. Run code:
+      ${run_code}. Next: fix that cause, then run again.
+result: ${result}
+links:
+${links}`;
+    case "read_failed": return `A read of a pull request, issue, comment or
+      thread failed. Failed command: ${command}. Error: ${error_text}. Run
+      code: ${run_code}. Next: fix that cause, then run again.
+result: ${result}
+links:
+${links}`;
+    case "thread_open": return `A thread could not be resolved. Failed
+      command: ${command}. Error: ${error_text}. Run code: ${run_code}. Next:
+      resolve it, or fix the access, then run again.
+result: ${result}
+links:
+${links}`;
+  }
+}
