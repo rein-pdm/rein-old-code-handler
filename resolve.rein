@@ -1,0 +1,27 @@
+interface Input {
+  /** The link of the pull request with the review points. */
+  pr: string;
+  /** One line per old-code point: its link, then the link that holds it. */
+  links: string;
+  /** The quoted review answer text of the caller, one line. */
+  answer: string;
+}
+
+/** Each old-code thread gets its link and is resolved. */
+export default async function resolve({ pr, links, answer }: Input) {
+  /** Did each old-code thread get its link and get resolved? */
+  const moved: "linked" | "reply_unposted" | "read_failed" | "thread_open" =
+    await request(`For each line of ${links}:
+    on a thread of ${pr}, reply "🤖 Old code: moved to <link>" with gh api
+    pulls/<n>/comments/<id>/replies, then resolve it with the graphql
+    mutation resolveReviewThread. On a review body point, post one PR comment
+    per review: ${answer}
+    when every Critical point of that review is in old code, else "🤖 Old
+    code: moved to <links>" with each point, so the next run fixes the rest.
+    A Critical point of the review that no line names is not old code. Answer
+    linked when all threads and comments are done; thread_open when a
+    thread is still open; reply_unposted when a 🤖 reply or comment could not
+    be posted; read_failed when a thread or comment could not be read.`);
+
+  return `{"result": "${moved}", "links": "${links}"}`;
+}
