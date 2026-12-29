@@ -1,0 +1,16 @@
+/**
+ * What a step of old-code-handler did with the points.
+ */
+export default interface Result {
+  /** linked when every point has its link; reply_unposted when a 🤖 reply or
+   * the record comment could not be posted; read_failed when a pull request,
+   * an issue, a comment or a thread could not be read; thread_open when a
+   * thread could not be resolved. */
+  result: "linked" | "reply_unposted" | "read_failed" | "thread_open";
+  /** One line per point that has a link: its link, then the link of its
+   * separate pull request, of its issue, or of the record comment. Keep these
+   * lines when the result is not linked. - when no point has a link. */
+  links: string;
+  /** false when no point has a link. */
+  has_links: boolean;
+}

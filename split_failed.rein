@@ -1,0 +1,33 @@
+import { endText } from "./errors";
+import { Failure } from "./failure.struct";
+import { resolve } from "./resolve";
+
+interface Input {
+  /** The link of the pull request with the review points. */
+  pr: string;
+  /** One line per point that has a link, or -. */
+  links: string;
+  /** false when no point has a link. */
+  has_links: boolean;
+  /** The quoted review answer text of the caller, one line. */
+  answer: string;
+  /** Why some points have no link. */
+  split: "linked" | "reply_unposted" | "read_failed" | "thread_open";
+}
+
+/** The failed split step is named, and the points with a link still move. */
+export default async function splitFailed({ pr, links, has_links, answer,
+  split }: Input) {
+  /** Which step of the split failed? */
+  const failed: Failure = await request(`Answer the Failure struct for the
+    step that gave ${split} on ${pr}.`);
+
+  if (!has_links) {
+    return endText(result=split, links=links, command=failed.command,
+      error_text=failed.error_text, run_code=failed.run_code);
+  }
+
+  return resolve(pr=pr, links=links, answer=answer, split=split,
+    command=failed.command, error_text=failed.error_text,
+    run_code=failed.run_code);
+}

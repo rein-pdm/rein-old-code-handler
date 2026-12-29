@@ -1,0 +1,23 @@
+{
+  "name": "old-code-handler",
+  "version": "0.1.0",
+  "description": "Move each Critical review point in old code off a pull request, so it never blocks the merge.",
+  "license": "MIT",
+  "private": true,
+  "repository": "github:rein-pdm/rein-old-code-handler",
+  "keywords": [
+    "rein",
+    "rein-program",
+    "github",
+    "code-review"
+  ],
+  "files": [
+    "**/*.rein",
+    "scripts/",
+    "README.md",
+    "rein.json"
+  ],
+  "engines": {
+    "rein": "^0.1.39"
+  }
+}

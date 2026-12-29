@@ -1,0 +1,19 @@
+/**
+ * The failed step of a run: the call that failed, its error, and its run code.
+ * Each field is - when nothing failed.
+ */
+export default interface Failure {
+  /** The command that failed, with the link of the pull request, issue,
+   * comment or thread it was for, and no secret in it. - when no command
+   * failed. */
+  command: string;
+  /** The cause: the first error line only, at most 200 characters, with each
+   * token, password, key, cookie and URL credential replaced by [redacted].
+   * When no command failed, one short line on why the step was not done, with
+   * the link it was for. */
+  error_text: string;
+  /** The run code: run `echo "$CLAUDE_CODE_SESSION_ID"` and write what it
+   * prints, never the variable name. When it prints nothing, run
+   * `date -u +%Y%m%dT%H%M%SZ` and write that. */
+  run_code: string;
+}
