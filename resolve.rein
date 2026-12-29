@@ -21,7 +21,8 @@ interface Input {
 
 /**
  * Each old-code thread with a link gets it and is resolved. A failure of the
- * split step stays the result, as its other points have no link.
+ * split step stays the result, as its other points have no link. A failed
+ * thread step is named after it, so its threads are not lost.
  */
 export default async function resolve({ pr, links, answer, split, command,
   error_text, run_code }: Input) {
@@ -41,20 +42,22 @@ export default async function resolve({ pr, links, answer, split, command,
     reply_unposted when a 🤖 reply or comment could not be posted; read_failed
     when a thread or comment could not be read.`);
 
-  if (split !== "linked") {
+  if (moved.result === "linked") {
     return endText(result=split, links=links, command=command,
       error_text=error_text, run_code=run_code);
-  }
-
-  if (moved.result === "linked") {
-    return endText(result=moved.result, links=links, command=`-`,
-      error_text=`-`, run_code=`-`);
   }
 
   /** Which step on the threads and comments failed? */
   const failed: Failure = await request(`Answer the Failure struct for the
     step that gave ${moved.result} on ${pr}.`);
 
-  return endText(result=moved.result, links=links, command=failed.command,
-    error_text=failed.error_text, run_code=failed.run_code);
+  if (split === "linked") {
+    return endText(result=moved.result, links=links, command=failed.command,
+      error_text=failed.error_text, run_code=failed.run_code);
+  }
+
+  return endText(result=split, links=links,
+    command=`${command}, then ${failed.command}`,
+    error_text=`${error_text}, then ${failed.error_text}`,
+    run_code=`${run_code}, then ${failed.run_code}`);
 }

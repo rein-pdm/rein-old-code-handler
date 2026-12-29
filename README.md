@@ -24,4 +24,8 @@ import { main as old_code_handler } from "old-code-handler";
 sh scripts/test.sh
 ```
 
-`.githooks/pre-push` runs the same check.
+`.githooks/pre-push` runs the same check. Turn it on once in a clone:
+
+```sh
+git config core.hooksPath .githooks
+```

@@ -23,7 +23,7 @@ walk() { # walk <name> <want> <split result> <has links> [resolve result]
   if [ -n "$4" ]; then
     set -- "$@" --answer \
       "resolve.moved={\"result\":\"$4\",\"links\":\"X\",\"has_links\":true}"
-    if [ "$3" = linked ] && [ "$4" != linked ]; then
+    if [ "$4" != linked ]; then
       set -- "$@" --answer "resolve.failed=$failed"
     fi
   fi
@@ -60,6 +60,10 @@ walk "a failed read stops" "$unread result: read_failed links: L" \
 walk "made links go to the threads" resolve.moved reply_unposted true
 walk "made links are kept" "$unposted result: reply_unposted links: L" \
   reply_unposted true linked
+both="A 🤖 reply or record comment could not be posted. Failed command: C,"
+both="$both then C. Error: E, then E. Run code: R, then R. Next: $again"
+walk "both failures are named" "$both result: reply_unposted links: L" \
+  reply_unposted true thread_open
 
 # The agent text holds the rules that no walk can reach.
 holds() { # holds <file> <text>
