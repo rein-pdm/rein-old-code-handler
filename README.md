@@ -18,7 +18,7 @@ It runs the `code` program (rein-code), so install that too.
 import { main as old_code_handler } from "old-code-handler";
 ```
 
-Inputs: `pr` (the pull request link), `points` (one line per point: link and point) and `answer` (the PR comment for a review body point). The end text is `{"result": ..., "links": ...}`. The result is `linked`, `reply_unposted`, `read_failed` or `thread_open`.
+Inputs: `pr` (the pull request link), `points` (one line per point: link and point) and `answer` (the PR comment for a review body point). The end text is `result: <result>`, then `links:` and one line per point. The result is `linked`, `reply_unposted`, `read_failed` or `thread_open`.
 
 ## Check
 

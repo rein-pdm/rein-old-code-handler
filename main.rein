@@ -29,9 +29,9 @@ interface Split {
  * new review round. A fault that the pull request adds is fixed on it.
  * Owner rule (2026-12-28): with no issue either, the point goes on the record
  * comment of the pull request. The run never waits for a free slot.
- * The end text is {result, links} as one JSON object, which a caller copies
- * into its binding: result linked, reply_unposted, read_failed or
- * thread_open.
+ * The end text is "result: <result>", then "links:" and one line per point,
+ * which a caller copies into its binding: result linked, reply_unposted,
+ * read_failed or thread_open.
  */
 @timeout(0)
 export default async function main({ pr, points, answer }: Input) {
@@ -63,5 +63,6 @@ export default async function main({ pr, points, answer }: Input) {
     return resolve(pr=pr, links=split.links, answer=answer);
   }
 
-  return `{"result": "${split.result}", "links": "-"}`;
+  return `result: ${split.result}
+links: -`;
 }

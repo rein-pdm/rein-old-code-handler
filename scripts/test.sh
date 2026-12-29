@@ -20,7 +20,7 @@ walk() { # walk <name> <want> <split result> [resolve answer]
       --json) || true
   fi
   got=$(printf '%s' "$out" | jq -r 'if .kind == "done"
-    then .instruction | fromjson | "\(.result) \(.links)" else .key end')
+    then .instruction | sub("^.*result: "; ""; "s") | gsub("links:"; "") | gsub("\\s+"; " ") else .key end')
   if [ "$got" = "$2" ]; then echo "ok   $1"; else
     echo "FAIL $1: want '$2', got '$got'"; fails=1; fi
 }

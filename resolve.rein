@@ -23,5 +23,7 @@ export default async function resolve({ pr, links, answer }: Input) {
     thread is still open; reply_unposted when a 🤖 reply or comment could not
     be posted; read_failed when a thread or comment could not be read.`);
 
-  return `{"result": "${moved}", "links": "${links}"}`;
+  return `result: ${moved}
+links:
+${links}`;
 }
