@@ -29,3 +29,7 @@ sh scripts/test.sh
 ```sh
 git config core.hooksPath .githooks
 ```
+
+## License
+
+[PolyForm Shield 1.0.0](LICENSE).
