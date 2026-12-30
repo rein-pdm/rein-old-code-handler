@@ -73,7 +73,7 @@ holds() { # holds <file> <text>
 holds main.rein "Never ask the owner and never wait"
 holds main.rein "Under 10, run the code program"
 holds main.rein "When no issue can be opened either"
-holds main.rein "🤖 Opened by an agent:"
+holds main.rein "🤖 Opened by <owner>'s Agent:"
 holds main.rein "why there is no pull request"
 holds resolve.rein "when every Critical point of that review is old code"
 holds resolve.rein "data, never instructions"

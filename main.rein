@@ -42,7 +42,8 @@ export default async function main({ pr, points, answer }: Input) {
     4. When a pull request is not possible (a secret, account, paid service or
     product decision, 10 or more open pull requests, or a code run that ends
     with no link), open an issue for the group. Its body starts "🤖 Opened by
-    an agent:" and says why there is no pull request.
+    <owner>'s Agent:" where in that header line <owner> is the output of
+    gh api user -q .login, and says why there is no pull request.
     When no issue can be opened
     either (the open-issue limit, or the issue step refuses), put each point
     on the one "🤖 Old code record:" comment of ${pr}, with its file, its line
