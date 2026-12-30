@@ -1,0 +1,8 @@
+/**
+ * What a pick-up run did with the open points of its records.
+ */
+export default interface PickupResult {
+  /** "done <n>, skipped <n>, failed <n>", then one line per point: its pull
+   * request, its id, its outcome, and its link or its cause. */
+  text: string;
+}

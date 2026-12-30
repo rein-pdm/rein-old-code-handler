@@ -1,0 +1,12 @@
+interface Input {
+  /** The end text of the run: done, skipped and failed points, then one line
+   * per point. */
+  text: string;
+}
+
+/**
+ * The end text of a pick-up run. The caller reads the text as it is.
+ */
+export default function pickupText({ text }: Input) {
+  return `${text}`;
+}
