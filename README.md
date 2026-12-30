@@ -4,19 +4,15 @@ A [rein](https://github.com/tupe12334/rein) program for one rule: a Critical rev
 
 Each point gets a pull request through the `code` program, an issue when a pull request is not possible, or a record comment when no issue is possible. Points with the same cause share one pull request or issue. Its thread gets the link and is resolved. `main.rein` holds the steps.
 
-## Record and pick-up
+## Pick up recorded points
 
-When a point gets no pull request and no issue, `main.rein` puts it on the one record comment of its pull request. The record starts with the marker `<!-- rein:old-code-critical-record -->`, then one line per point: `- <id> <state> | <repo> <file>:<line> | <point> | <why no pull request>`. The states are `pending`, `pending failed <n>`, `in progress <run code>` and `done -> <link>`. The record comment is the only state. There is no other storage and no lost-record search. An unresolved thread and the `reply_unposted` result are the trace of a record that could not be posted.
-
-Do not edit the record comment. A manual edit that removes the marker drops the record from pick-up.
-
-Pick-up runs when a cap frees. It is the `pickup.rein` program, not the `rein.json` entry (that stays `main.rein`). It reads merged pull requests only, one point at a time, and never waits for a slot:
+A point with no pull request and no issue waits in one comment on its pull request. After the merge, when the repository has room for a new pull request or issue again, start this run yourself. Nothing starts it for you:
 
 ```sh
-rein start pickup.rein --input repo=owner/repo
+rein start ~/.config/rein/programs/npm/node_modules/old-code-handler/pickup.rein --input repo=owner/repo
 ```
 
-Then answer each step with `rein answer` until it is done. `scripts/record.sh` does the reads and the one-line edits. A rare duplicate item is possible; the title search `[old-code <PR>/<id>]` bounds it.
+Then answer each step with `rein answer` until it is done.
 
 ## Install
 

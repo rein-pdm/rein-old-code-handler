@@ -1,8 +1,27 @@
 /**
- * What a pick-up run did with the open points of its records.
+ * What a pick-up run did with the open points of its records. Each list has one
+ * line per point, with its pull request link and its id, or is -.
  */
 export default interface PickupResult {
-  /** "done <n>, skipped <n>, failed <n>", then one line per point: its pull
-   * request, its id, its outcome, and its link or its cause. */
-  text: string;
+  /** pickup_empty when there was no line to handle; pickup_list_failed when
+   * the points could not be listed; pickup_rate_limit when a rate limit stopped
+   * the run; pickup_step_failed when a command for a point failed; else
+   * pickup_finished. */
+  result: "pickup_finished" | "pickup_empty" | "pickup_list_failed" |
+    "pickup_rate_limit" | "pickup_step_failed";
+  /** "done <n>, skipped <n>, failed <n>, not tried <n>". */
+  counts: string;
+  /** The done points, each with its link. */
+  done: string;
+  /** The points with no free slot. */
+  skipped: string;
+  /** The points for which no pull request and no issue was made. */
+  run_failed: string;
+  /** The points whose title, cap or state command failed, each with the made
+   * link or - and the state now on the record. */
+  edit_failed: string;
+  /** The record lines that could not be read, each with its link. */
+  unreadable: string;
+  /** The points a stopped run did not try. */
+  not_tried: string;
 }

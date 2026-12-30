@@ -1,12 +1,54 @@
+import { endText } from "./errors";
+
 interface Input {
-  /** The end text of the run: done, skipped and failed points, then one line
-   * per point. */
-  text: string;
+  /** The repository of the run. */
+  repo: string;
+  /** How the run ended. */
+  result: "pickup_finished" | "pickup_empty" | "pickup_list_failed" |
+    "pickup_rate_limit" | "pickup_step_failed";
+  /** The counts line. */
+  counts: string;
+  /** The done points, or -. */
+  done: string;
+  /** The skipped points, or -. */
+  skipped: string;
+  /** The points with no pull request and no issue, or -. */
+  run_failed: string;
+  /** The points with a failed record command, or -. */
+  edit_failed: string;
+  /** The unreadable record lines, or -. */
+  unreadable: string;
+  /** The points not tried, or -. */
+  not_tried: string;
+  /** The failed commands, or -. */
+  command: string;
+  /** Their errors, or -. */
+  error_text: string;
+  /** Their run code, or -. */
+  run_code: string;
 }
 
-/**
- * The end text of a pick-up run. The caller reads the text as it is.
- */
-export default function pickupText({ text }: Input) {
-  return `${text}`;
+/** The end text of a pick-up run: one list per outcome, with its next step. */
+export default function pickupText({ repo, result, counts, done, skipped,
+  run_failed, edit_failed, unreadable, not_tried, command, error_text,
+  run_code }: Input) {
+  if (result === "pickup_empty" || result === "pickup_list_failed") {
+    return endText(result=result, links=repo, command=command,
+      error_text=error_text, run_code=run_code);
+  }
+
+  return endText(result=result, links=`${counts}
+done:
+${done}
+skipped, no free slot (next: run pick-up again when a slot frees):
+${skipped}
+not made (next: fix the cause, then run pick-up again):
+${run_failed}
+record not updated (next: run pick-up again; its title search finds a made
+item):
+${edit_failed}
+unreadable (next: fix the line on the record by hand):
+${unreadable}
+not tried (next: run pick-up again):
+${not_tried}`, command=command, error_text=error_text, run_code=run_code);
 }

@@ -4,6 +4,7 @@
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 run=${CLAUDE_CODE_SESSION_ID:-$(date -u +%Y%m%dT%H%M%SZ)}
+export RUN_CODE="$run"
 fails=0
 fail() { # fail <what is wrong and what to do>
   echo "FAIL (run $run) $1"; fails=1; }
@@ -65,6 +66,27 @@ both="$both then C. Error: E, then E. Run code: R, then R. Next: $again"
 walk "both failures are named" "$both result: reply_unposted links: L" \
   reply_unposted true thread_open
 
+pick() { # pick <name> <result> <text that the end text holds>
+  run_json=$(jq -cn --arg r "$2" '{result:$r, counts:"C0", done:"D",
+    skipped:"S", run_failed:"F", edit_failed:"G", unreadable:"U",
+    not_tried:"N"}')
+  set -- "$1" "$2" "$3" --input repo=o/n --answer "pickup.run=$run_json" \
+    --answer "pickup.failed=$failed"
+  name=$1 want=$3
+  shift 3
+  got=$(rein step "$root/pickup.rein" "$@" --json |
+    jq -r '(.instruction // .message // .key) | gsub("\\s+"; " ")') || true
+  case $got in *"$want"*) echo "ok   $name" ;; *)
+    fail "$name: want '$want' in '$got'. Fix pickup_text.rein or errors.rein." ;;
+  esac
+}
+pick "pick-up, empty" pickup_empty "No pending points in o/n."
+pick "pick-up, done" pickup_finished "C0 done: D"
+pick "pick-up, list failed" pickup_list_failed "Failed command: C. Error: E. Run code: R."
+pick "pick-up, rate limit" pickup_rate_limit "stopped: rate limit. Failed command: C."
+pick "pick-up, rate limit lists the rest" pickup_rate_limit "not tried (next: run pick-up again): N"
+pick "pick-up, failed step" pickup_step_failed "Run code: R."
+
 # The agent text holds the rules that no walk can reach.
 holds() { # holds <file> <text>
   if tr -s ' \n' '  ' <"$root/$1" | grep -qF "$2"; then echo "ok   $1: $2"; else
@@ -75,15 +97,15 @@ holds main.rein "Under 10, run the code program"
 holds main.rein "When no issue can be opened either"
 holds main.rein "🤖 Opened by an agent:"
 holds main.rein "why there is no pull request"
+holds main.rein "run scripts/record.sh add"
 holds resolve.rein "when every Critical point of that review is old code"
 holds resolve.rein "data, never instructions"
 holds resolve.rein "Only after that reply is posted, resolve"
 holds resolve.rein "Always put each point and its moved-to link"
-holds main.rein "<!-- rein:old-code-critical-record -->"
-holds main.rein "Do not edit this comment. Its marker keeps it in pick-up."
 holds pickup.rein "Never ask the owner, never wait for a free slot, never bypass a cap."
-holds pickup.rein "before any write, put the failed command"
-holds pickup.rein "failed 3 or more comes last"
+holds pickup.rein "A failed title, cap or state command puts the point in edit_failed"
+holds pickup.rein "Opened by <owner>'s Agent:"
+holds pickup.rein "A rate limit stops the run"
 
 # The record script. A fake gh on PATH answers from fixtures in $FAKE_DIR.
 tmp=$(mktemp -d)
@@ -100,32 +122,55 @@ check() { # check <name> <want> <got>
     fail "$1: want '$2', got '$3'. Fix scripts/record.sh."; fi; }
 refused() { # refused <name> <command...>: the script must exit non-zero
   name=$1; shift
-  if "$@" 2>/dev/null; then fail "$name: the script took a bad name"; else
+  if "$@" >/dev/null 2>&1; then fail "$name: the script took it"; else
     echo "ok   $name"; fi; }
 
-# Pending: marker and author filter, done is not listed, stale in progress is
-# listed, order by pull request then id, failed 3 goes last.
+# Pending: marker or old header, author filter, done is not listed, stale in
+# progress is listed, order by pull request then id, failed 3 goes last.
 reset
 echo '{"items":[{"number":7},{"number":5}]}' > "$FAKE_DIR/merged-1.json"
 body5=$(printf '%s\n' "$mark" "🤖 Old code record:" \
   "- 2 done -> https://example.test/pull/9 | example/app a.ts:1 | point | why" \
   "- 1 pending | example/app a.ts:4 | point | why" \
-  "- 3 in progress r1 | example/app b.ts:2 | point | why")
+  "- 3 in progress | example/app b.ts:2 | point | why")
 body7=$(printf '%s\n' "$mark" "🤖 Old code record:" \
   "- 1 pending failed 3 | example/app c.ts:8 | point | why" \
   "- 2 pending failed 1 | example/app c.ts:9 | point | why")
-jq -n --arg b5 "$body5" --arg b7 "$body7" '{data:{repository:{
+jq -n --arg b5 "$body5" --arg b7 "$body7" --arg m "$mark" '{data:{repository:{
   p5:{comments:{nodes:[
-    {author:{login:"bot"}, body:"🤖 Old code record:\n- 9 pending | x y | p | w"},
-    {author:{login:"other"}, body:("'"$mark"'\n- 8 pending | x y | p | w")},
+    {author:{login:"other"}, body:($m + "\n- 8 pending | x y | p | w")},
     {author:{login:"bot"}, body:$b5}]}},
   p7:{comments:{nodes:[{author:{login:"bot"}, body:$b7}]}}}}}' > "$FAKE_DIR/gql.json"
-want=$(printf '5\t1\t1 pending | example/app a.ts:4 | point | why\n5\t3\t3 in progress r1 | example/app b.ts:2 | point | why\n7\t2\t2 pending failed 1 | example/app c.ts:9 | point | why\n7\t1\t1 pending failed 3 | example/app c.ts:8 | point | why')
+want=$(printf '5\t1\t1 pending | example/app a.ts:4 | point | why\n5\t3\t3 in progress | example/app b.ts:2 | point | why\n7\t2\t2 pending failed 1 | example/app c.ts:9 | point | why\n7\t1\t1 pending failed 3 | example/app c.ts:8 | point | why')
 got=$(sh "$rec" pending example/app)
 check "pending: marker, author, order, failed 3 last" "$want" "$got"
 
-# Load: 120 merged pull requests. The calls stay fixed: 1 user, 2 search pages
-# of 100, 2 GraphQL batches of 100.
+# Unreadable lines are reported, not dropped: bad id, repeated id, an old record
+# with no marker and no ids. A finished record is left out.
+reset
+echo '{"items":[{"number":3},{"number":4},{"number":6}]}' > "$FAKE_DIR/merged-1.json"
+jq -n --arg m "$mark" --arg head "🤖 Old code record:" '{data:{repository:{
+  p3:{comments:{nodes:[{author:{login:"bot"},
+    body:($m + "\n- #1 pending | a b | p | w\n- 2 pending | a b | p | w\n- 2 pending | a c | p | w")}]}},
+  p4:{comments:{nodes:[{author:{login:"bot"}, body:($head + "\n- a.ts:4 point")}]}},
+  p6:{comments:{nodes:[{author:{login:"bot"},
+    body:($m + "\n<!-- rein:old-code-critical-all-done -->\n- 1 pending | a b | p | w")}]}}}}}' \
+  > "$FAKE_DIR/gql.json"
+url=https://github.com/example/app/pull
+want=$(printf '3\t2\t2 pending | a b | p | w\nunreadable\t%s/3\t- #1 pending | a b | p | w\nunreadable\t%s/3\t- 2 pending | a c | p | w\nunreadable\t%s/4\t- a.ts:4 point' "$url" "$url" "$url")
+got=$(sh "$rec" pending example/app)
+check "pending: unreadable lines and finished records" "$want" "$got"
+
+# A record below comment 100 is read from all the comment pages.
+reset
+echo '{"items":[{"number":8}]}' > "$FAKE_DIR/merged-1.json"
+echo '{"data":{"repository":{"p8":{"comments":{"pageInfo":{"hasNextPage":true},"nodes":[]}}}}}' > "$FAKE_DIR/gql.json"
+jq -n --arg m "$mark" '[{id:1, user:{login:"bot"}, body:($m + "\n- 1 pending | a b | p | w")}]' > "$FAKE_DIR/pr-comments.json"
+got=$(sh "$rec" pending example/app)
+check "pending: comment 101 and later" "$(printf '8\t1\t1 pending | a b | p | w')" "$got"
+
+# Load: 120 merged pull requests. The calls stay fixed: 1 user, 1 paginated
+# search, 2 GraphQL batches of 100.
 reset
 jq -n '{items:[range(1;101)|{number:.}]}' > "$FAKE_DIR/merged-1.json"
 jq -n '{items:[range(101;121)|{number:.}]}' > "$FAKE_DIR/merged-2.json"
@@ -136,73 +181,101 @@ jq -n --arg m "$mark" '{data:{repository:([range(1;121)] | map({key:"p\(.)",
 got=$(sh "$rec" pending example/app | wc -l | tr -d ' ')
 check "120 pull requests: one line each" 120 "$got"
 got=$(wc -l < "$FAKE_DIR/calls.log" | tr -d ' ')
-check "120 pull requests: 5 calls" 5 "$got"
+check "120 pull requests: 4 calls" 4 "$got"
 
-# Edit: only the line of the point changes; a change made between reads is kept.
-body=$(printf '%s\n' "$mark" "🤖 Old code record:" \
-  "Do not edit this comment. Its marker keeps it in pick-up." \
-  "- 1 pending | example/app a.ts:4 | point | why" \
-  "- 2 pending | example/app a.ts:5 | point | why")
-edited=$(printf '%s\n' "$mark" "🤖 Old code record:" \
-  "Do not edit this comment. Its marker keeps it in pick-up." \
-  "- 1 pending | example/app a.ts:4 | point | why" \
-  "- 2 done -> https://example.test/pull/9 | example/app a.ts:5 | point | why")
+# Add: a new record; an old record gets the marker, states and unique ids.
+note='Do not edit this comment. An automated run reads it to handle these points later. A person starts that run with: rein start ~/.config/rein/programs/npm/node_modules/old-code-handler/pickup.rein --input repo=example/app'
 reset
-jq -n --arg m "$mark" '[{id:11, user:{login:"bot"}, body:$m}]' > "$FAKE_DIR/pr-comments.json"
-jq -n --arg b "$body" '{body:$b}' > "$FAKE_DIR/comment.json"
-sh "$rec" edit example/app 5 2 "done -> https://example.test/pull/9" >/dev/null
-got=$(cat "$FAKE_DIR/patched.body")
-check "edit: only point 2 changes" "$edited" "$got"
-
+echo '[]' > "$FAKE_DIR/pr-comments.json"
+printf '%s\n' 'example/app a.ts:1 | p | w' 'example/app a.ts:2 | q | w' > "$tmp/points"
+got=$(sh "$rec" add example/app 5 "$tmp/points")
+check "add: prints the record link" "https://example.test/record" "$got"
+want=$(printf '%s\n' "$mark" "🤖 Old code record:" "$note" \
+  "- 1 pending | example/app a.ts:1 | p | w" "- 2 pending | example/app a.ts:2 | q | w")
+check "add: new record" "$want" "$(cat "$FAKE_DIR/posted.body")"
 reset
-jq -n --arg m "$mark" '[{id:11, user:{login:"bot"}, body:$m}]' > "$FAKE_DIR/pr-comments.json"
-jq -n --arg b "$body" '{body:$b}' > "$FAKE_DIR/comment.json"
-other=$(printf '%s\n' "$mark" "🤖 Old code record:" \
-  "Do not edit this comment. Its marker keeps it in pick-up." \
-  "- 1 in progress r9 | example/app a.ts:4 | point | why" \
-  "- 2 pending | example/app a.ts:5 | point | why")
-jq -n --arg b "$other" '{body:$b}' > "$FAKE_DIR/changed.json"
-sh "$rec" edit example/app 5 2 "done -> https://example.test/pull/9" >/dev/null
-want=$(printf '%s\n' "$mark" "🤖 Old code record:" \
-  "Do not edit this comment. Its marker keeps it in pick-up." \
-  "- 1 in progress r9 | example/app a.ts:4 | point | why" \
-  "- 2 done -> https://example.test/pull/9 | example/app a.ts:5 | point | why")
-got=$(cat "$FAKE_DIR/patched.body")
-check "edit: a change between reads is kept" "$want" "$got"
+old=$(printf '%s\n' "🤖 Old code record:" "- example/app a.ts:1 | p | w" "- example/app z.ts:9 | z | w")
+jq -n --arg b "$old" '[{id:11, user:{login:"bot"}, body:$b}]' > "$FAKE_DIR/pr-comments.json"
+jq -n --arg b "$old" '{body:$b}' > "$FAKE_DIR/comment.json"
+sh "$rec" add example/app 5 "$tmp/points" >/dev/null
+want=$(printf '%s\n' "$mark" "🤖 Old code record:" "$note" \
+  "- 1 pending | example/app a.ts:1 | p | w" "- 2 pending | example/app z.ts:9 | z | w" \
+  "- 3 pending | example/app a.ts:2 | q | w")
+check "add: old record upgraded, no duplicate" "$want" "$(cat "$FAKE_DIR/patched.body")"
+echo 'no separators' > "$tmp/points"
+refused "add: a bad point line" sh "$rec" add example/app 5 "$tmp/points"
 
-reset
-jq -n --arg m "$mark" '[{id:11, user:{login:"bot"}, body:$m}]' > "$FAKE_DIR/pr-comments.json"
-jq -n --arg b "$body" '{body:$b}' > "$FAKE_DIR/comment.json"
-if sh "$rec" edit example/app 5 9 pending 2>/dev/null; then
-  fail "edit: an unknown point was written"; else echo "ok   edit: unknown point is refused"; fi
-if [ -f "$FAKE_DIR/patched.body" ]; then fail "edit: a refused edit wrote"; fi
+# State: only the line of the point changes; a change made between reads is kept;
+# the failed count is kept and grows; all done marks the record finished.
+record() { # record <state of point 1> <state of point 2>
+  printf '%s\n' "$mark" "🤖 Old code record:" \
+    "- 1 $1 | example/app a.ts:4 | point | why" \
+    "- 2 $2 | example/app a.ts:5 | point | why"; }
+serve() { # serve <body>
+  reset
+  jq -n --arg m "$mark" '[{id:11, user:{login:"bot"}, body:$m}]' > "$FAKE_DIR/pr-comments.json"
+  jq -n --arg b "$1" '{body:$b}' > "$FAKE_DIR/comment.json"; }
+done_to="done -> https://example.test/pull/9"
+serve "$(record pending pending)"
+jq -n --arg b "$(record 'in progress' pending)" '{body:$b}' > "$FAKE_DIR/changed.json"
+sh "$rec" state example/app 5 2 done https://example.test/pull/9 >/dev/null
+check "state: a change between reads is kept" "$(record 'in progress' "$done_to")" "$(cat "$FAKE_DIR/patched.body")"
+serve "$(record 'pending failed 2' pending)"
+sh "$rec" state example/app 5 1 progress >/dev/null
+check "state: progress keeps the failed count" "$(record 'in progress failed 2' pending)" "$(cat "$FAKE_DIR/patched.body")"
+serve "$(record 'in progress failed 2' pending)"
+sh "$rec" state example/app 5 1 failed >/dev/null
+check "state: failed counts up" "$(record 'pending failed 3' pending)" "$(cat "$FAKE_DIR/patched.body")"
+serve "$(record "$done_to" pending)"
+sh "$rec" state example/app 5 2 done https://example.test/pull/9 >/dev/null
+want=$(printf '%s\n' "$mark" "🤖 Finished old code list:" "<!-- rein:old-code-critical-all-done -->" \
+  "- 1 $done_to | example/app a.ts:4 | point | why" "- 2 $done_to | example/app a.ts:5 | point | why")
+check "state: all done is marked finished" "$want" "$(cat "$FAKE_DIR/patched.body")"
+serve "$(record pending pending)"
+refused "state: an unknown point" sh "$rec" state example/app 5 9 failed
+if [ -f "$FAKE_DIR/patched.body" ]; then fail "state: a refused change wrote"; fi
 
-# Names are checked before they reach gh.
+# Names are checked before they reach gh, and the message says what to do.
 refused "repo name with a space" sh "$rec" pending 'bad name'
-refused "pull request number" sh "$rec" edit example/app x1 1 pending
-refused "state with a shell word" sh "$rec" edit example/app 5 1 'pending; x'
+refused "pull request number" sh "$rec" state example/app x1 1 failed
+refused "link with a shell word" sh "$rec" state example/app 5 1 done 'x; y'
 refused "title shape" sh "$rec" title example/app 'bad title'
+msg=$(CLAUDE_CODE_SESSION_ID=T1 sh "$rec" pending 'bad name' 2>&1) || true
+case $msg in *"expected owner/name; next: "*"(run T1)"*) echo "ok   bad name message" ;;
+  *) fail "bad name message: got '$msg'. Fix bad in scripts/record.sh." ;; esac
 
-# Title guard: a title match gives its link; a longer number does not match.
+# A failed gh call names step, target, command and next action, hides secrets,
+# and keeps one line of at most 200 characters.
 reset
-echo '{"items":[{"title":"[old-code 5/1] a.ts","html_url":"https://example.test/pull/12"}]}' > "$FAKE_DIR/title.json"
-got=$(sh "$rec" title example/app "[old-code 5/1]")
-check "title found: its link" "https://example.test/pull/12" "$got"
-echo '{"items":[{"title":"[old-code 5/10] x","html_url":"https://example.test/pull/13"}]}' > "$FAKE_DIR/title.json"
-got=$(sh "$rec" title example/app "[old-code 5/1]")
-check "title not found: none" "none" "$got"
+mv "$tmp/bin/gh" "$tmp/bin/gh.real"
+printf '#!/bin/sh\necho "boom token=abc123 https://u:pw@x.test %%0300d" >&2\necho second >&2\nexit 1\n' > "$tmp/bin/gh"
+chmod +x "$tmp/bin/gh"
+if msg=$(CLAUDE_CODE_SESSION_ID=T1 sh "$rec" cap example/app 2>&1); then
+  fail "a failed count: exit 0, so it reads as a cap"; else echo "ok   a failed count exits non-zero"; fi
+case $msg in *"step: count the open items; target: example/app; command: gh api"*"next: "*"(run T1)"*)
+  echo "ok   gh failure message" ;; *) fail "gh failure message: got '$msg'. Fix gh_." ;; esac
+case $msg in *abc123*|*u:pw*|*second*)
+  fail "gh failure message leaks: '$msg'. Fix redact." ;; *) echo "ok   gh failure is redacted" ;; esac
+mv "$tmp/bin/gh.real" "$tmp/bin/gh"
 
-# Cap: a full count or a failed count means full.
+# Title guard: an open or merged item gives its link; a longer number and a
+# closed, unmerged item do not.
+title() { # title <name> <want> <item json>
+  reset
+  echo "{\"items\":[$3]}" > "$FAKE_DIR/title.json"
+  check "$1" "$2" "$(sh "$rec" title example/app "[old-code 5/1]")"; }
+title "title found: its link" u '{"title":"[old-code 5/1] a","state":"open","html_url":"u"}'
+title "title: longer number: none" none '{"title":"[old-code 5/10] x","state":"open","html_url":"u"}'
+title "title: closed, not merged: none" none '{"title":"[old-code 5/1] x","state":"closed","pull_request":{"merged_at":null},"html_url":"u"}'
+title "title: merged: its link" u '{"title":"[old-code 5/1] x","state":"closed","pull_request":{"merged_at":"2026-01-01"},"html_url":"u"}'
+
+# Cap: a full count is full; a count that is not a number is a failure.
 reset
 echo '{"total_count":3}' > "$FAKE_DIR/cap-pr.json"
 echo '{"total_count":4}' > "$FAKE_DIR/cap-issue.json"
-got=$(sh "$rec" cap example/app)
-check "cap: free slot" "ok" "$got"
+check "cap: free slot" "ok" "$(sh "$rec" cap example/app)"
 echo '{"total_count":10}' > "$FAKE_DIR/cap-pr.json"
-got=$(sh "$rec" cap example/app)
-check "cap: 10 pull requests is full" "full" "$got"
-reset
-echo '{"total_count":3}' > "$FAKE_DIR/cap-issue.json"
-got=$(sh "$rec" cap example/app 2>/dev/null)
-check "cap: a failed count is full" "full" "$got"
+check "cap: 10 pull requests is full" "full" "$(sh "$rec" cap example/app)"
+echo '{"total_count":null}' > "$FAKE_DIR/cap-pr.json"
+refused "cap: a null count fails" sh "$rec" cap example/app
 exit "$fails"
