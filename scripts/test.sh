@@ -243,6 +243,10 @@ refused "title shape" sh "$rec" title example/app 'bad title'
 msg=$(CLAUDE_CODE_SESSION_ID=T1 sh "$rec" pending 'bad name' 2>&1) || true
 case $msg in *"expected owner/name; next: "*"(run T1)"*) echo "ok   bad name message" ;;
   *) fail "bad name message: got '$msg'. Fix bad in scripts/record.sh." ;; esac
+msg=$(TMPDIR=/nonexistent CLAUDE_CODE_SESSION_ID=T1 sh "$rec" cap a/b 2>&1) || true
+case $msg in *"next: check TMPDIR"*"(run T1)"*) echo "ok   temp folder failure message" ;;
+  *) fail "temp folder failure: got '$msg'. Fix mktemp line in scripts/record.sh." ;; esac
+refused "temp folder failure exits non-zero" env TMPDIR=/nonexistent sh "$rec" cap a/b
 
 # A failed gh call names step, target, command and next action, hides secrets,
 # and keeps one line of at most 200 characters.

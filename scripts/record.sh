@@ -28,9 +28,9 @@ note='Do not edit this comment. An automated run reads it to handle these points
 line_re='^- [A-Za-z0-9_-]+ (pending( failed [0-9]+)?|in progress( failed [0-9]+)?|done -> [^ ]+) \| '
 run=${CLAUDE_CODE_SESSION_ID:-$(date -u +%Y%m%dT%H%M%SZ)}
 tab=$(printf '\t')
-tmp=$(mktemp -d)
-trap 'rc=$?; rm -rf "$tmp"; [ "$rc" -eq 0 ] || echo "record.sh: exit $rc (run $run)" >&2' EXIT
 die() { echo "record.sh: $1 (run $run)" >&2; exit 2; }
+tmp=$(mktemp -d) || die "step: make a temp folder; next: check TMPDIR, then run again"
+trap 'rc=$?; rm -rf "$tmp"; [ "$rc" -eq 0 ] || echo "record.sh: exit $rc (run $run)" >&2' EXIT
 redact() { # first line only, secrets hidden, at most 200 characters
   printf '%s\n' "$1" | head -n 1 | sed -E \
     -e 's/(gh[pousr]_|github_pat_)[A-Za-z0-9_]+/[redacted]/g' \
