@@ -37,9 +37,10 @@ export default async function main({ repo }: Input) {
     c. S state ${repo} <PR> <id> progress. It failed: no run for the point.
     d. rein start code on ${repo}, from the default branch tip, with a
     ~/.cache task file of the point and the title "[old-code <PR>/<id>]". No
-    pull request: open an issue with that title. Its body starts "🤖 Opened by
-    <owner>'s Agent:" (<owner>: the name from gh api user, else its login) and
-    says why there is no pull request.
+    pull request: open an issue with that title. First run S header. The
+    issue body starts with the line it prints, and says why there is no pull
+    request. When it fails or prints nothing, open no issue: the point is not
+    made.
     e. A link: S state ${repo} <PR> <id> done <link>. No link: the point is not
     made; then S state ${repo} <PR> <id> failed.
     A failed title, cap or state command puts the point in record not updated.

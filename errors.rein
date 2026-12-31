@@ -30,7 +30,7 @@ ${links}`;
 result: ${result}
 links:
 ${links}`;
-    case "read_failed": return `A read of a pull request, issue, comment or
+    case "read_failed": return `A read of gh login, a PR, issue, comment or
       thread failed. Failed command: ${command}. Error: ${error_text}. Run
       code: ${run_code}. Next: fix that cause, then run again.
 result: ${result}

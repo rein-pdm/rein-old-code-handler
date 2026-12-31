@@ -13,6 +13,7 @@
 #   record.sh title <owner/repo> <title>     link of an open or merged item with
 #                                            that title, or none
 #   record.sh cap <owner/repo>               ok when a slot is free, else full
+#   record.sh header                         the header "🤖 <login>'s Agent:" of the gh login
 # The record is one comment and the only state. Line 1 is the marker, then
 # "🤖 Old code record:", then a note to people, then one line per point:
 #   - <number> <state> | <owner/repo> <file>:<line> | <point> | <why>
@@ -62,8 +63,15 @@ title_ok() { printf '%s\n' "$1" | grep -Eq '^\[old-code [1-9][0-9]*/[A-Za-z0-9_-
   bad title "$1" "[old-code <pr>/<id>]"; }
 
 login() { # login: set me, the gh login that writes the records
-  gh_ "read the gh login" "gh user" api user > "$tmp/user.json"
-  me=$(jq -r .login "$tmp/user.json")
+  gh_ "read the gh login" "gh user" api user -q .login > "$tmp/login"
+  me=$(cat "$tmp/login")
+  [ -n "$me" ] || die "step: read the gh login; target: gh user; command: gh api user -q .login; error: gh printed no login; next: check 'gh auth status', then run again"
+}
+
+header() { # header: print the header line of an issue that the agent opens
+  [ $# -eq 0 ] || die "usage: record.sh header; next: run it with no arguments"
+  login
+  echo "🤖 $me's Agent:"
 }
 
 comments() { # comments <owner/repo> <pr>: every page into $tmp/list.json
@@ -309,6 +317,6 @@ cap() {
 cmd=${1:-}
 if [ $# -gt 0 ]; then shift; fi
 case $cmd in
-  add|pending|state|title|cap) "$cmd" "$@" ;;
-  *) die "usage: record.sh add|pending|state|title|cap ...; next: run it with those arguments" ;;
+  add|pending|state|title|cap|header) "$cmd" "$@" ;;
+  *) die "usage: record.sh add|pending|state|title|cap|header ...; next: run it with those arguments" ;;
 esac

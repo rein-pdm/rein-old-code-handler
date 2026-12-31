@@ -42,7 +42,7 @@ walk() { # walk <name> <want> <split result> <has links> [resolve result]
 cause='Failed command: C. Error: E. Run code: R. Next:'
 again='fix that cause, then run again.'
 unposted="A 🤖 reply or record comment could not be posted. $cause $again"
-unread="A read of a pull request, issue, comment or thread failed."
+unread="A read of gh login, a PR, issue, comment or thread failed."
 unread="$unread $cause $again"
 open="A thread could not be resolved. $cause resolve it, or fix the access,"
 open="$open then run again."
@@ -92,7 +92,8 @@ holds() { # holds <file> <text>
 holds main.rein "Never ask the owner and never wait"
 holds main.rein "Under 10, run the code program"
 holds main.rein "When no issue can be opened either"
-holds main.rein "🤖 Opened by an agent:"
+holds main.rein "First run scripts/record.sh header"
+holds main.rein "open no issue and answer read_failed"
 holds main.rein "why there is no pull request"
 holds main.rein "run scripts/record.sh add"
 holds resolve.rein "when every Critical point of that review is old code"
@@ -101,7 +102,8 @@ holds resolve.rein "Only after that reply is posted, resolve"
 holds resolve.rein "Always put each point and its moved-to link"
 holds pickup.rein "Never ask the owner, never wait for a free slot, never bypass a cap."
 holds pickup.rein "A failed title, cap or state command puts the point in record not updated"
-holds pickup.rein "Opened by <owner>'s Agent:"
+holds pickup.rein "First run S header"
+holds pickup.rein "open no issue: the point is not made"
 holds pickup.rein "A rate limit stops the run"
 
 # The record script. A fake gh on PATH answers from fixtures in $FAKE_DIR.
@@ -121,6 +123,15 @@ refused() { # refused <name> <command...>: the script must exit non-zero
   name=$1; shift
   if "$@" >/dev/null 2>&1; then fail "$name: the script took it"; else
     echo "ok   $name"; fi; }
+
+# Header: one line with the login, and no line when there is no login.
+reset
+check "header: names the login" "🤖 bot's Agent:" "$(sh "$rec" header)"
+echo '{"login":""}' > "$FAKE_DIR/user.json"
+refused "header: an empty login fails" sh "$rec" header
+reset
+touch "$FAKE_DIR/user.fail"
+refused "header: a failed login read fails" sh "$rec" header
 
 # Pending: marker or old header, author filter, done is not listed, stale in
 # progress is listed, order by pull request then id, failed 3 goes last.
