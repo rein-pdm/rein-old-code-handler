@@ -35,15 +35,15 @@ export default async function resolve({ pr, links, answer, split, command,
     "<prefix> Old code: moved to <link>" with gh api
     pulls/<n>/comments/<id>/replies. Only after that reply is posted, resolve
     the thread with the graphql mutation resolveReviewThread; else leave it
-    open. On review body points, post one PR comment per review. Its first
-    line starts with <prefix>, then the answer text when every Critical point
-    of that review is old code with a line above, else "Old code: moved to
-    <links>", so the next run fixes the rest. Always put each point and its
-    moved-to link in that comment. A Critical point of the review that no line
-    names is not old code with a link. Answer links: the lines above. Answer
-    result: linked when all threads and comments are done; thread_open when a
-    thread is still open; reply_unposted when a 🤖 reply or comment could not
-    be posted; read_failed when a thread or comment could not be read.`);
+    open. On review body points, post one PR comment per review. When every
+    Critical point of that review is old code with a line above, line 1 is the
+    answer text unchanged, nothing before it (readers match its start), and
+    line 2 is "<prefix> Old code: moved to <links>". Else line 1 is that line
+    2, so the next run fixes the rest. Put each point and its moved-to link in
+    that comment. A Critical point that no line names is not old code with a
+    link. Answer links: the lines above. Answer result: linked when all is
+    done; thread_open when a thread is still open; reply_unposted when a 🤖
+    post failed; read_failed when a read failed.`);
 
   if (moved.result === "linked") {
     return endText(result=split, links=links, command=command,
