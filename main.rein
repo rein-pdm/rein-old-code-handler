@@ -54,10 +54,8 @@ export default async function main({ pr, points, answer }: Input) {
     to a ~/.cache file, then run scripts/record.sh add <owner/repo> <number>
     <file> (in the folder of this program, rein list -l old-code-handler shows
     it). It prints the record link, the link of each such point.
-    Answer result: linked when every point has its link; reply_unposted when
-    the record comment could not be posted; read_failed when a pull request,
-    an issue or a comment could not be read. In each result, give the links
-    already made.`);
+    Answer result: as the doc of the Result field says. In each result, give
+    the links already made.`);
 
   if (split.result === "linked") {
     return resolve(pr=pr, links=split.links, answer=answer, split="linked",
