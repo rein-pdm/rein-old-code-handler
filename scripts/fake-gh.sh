@@ -23,6 +23,8 @@ case "$*" in
     done
     echo '{"html_url":"https://example.test/record"}' ;;
   *"issues/comments/"*) cat "$d/comment.json" ;;
+  *"/collaborators/"*) a=${2#*collaborators/}; a=${a%/permission}
+    cat "$d/perm-$a.json" 2>/dev/null || echo '{"permission":"read"}' ;;
   *"/comments"*)
     cat "$d/pr-comments.json"
     # a change made by someone else between two reads of the body

@@ -1,10 +1,7 @@
 interface Input {
-  /** What the run, or a pick-up run, did with the points. */
-  result: "linked" | "reply_unposted" | "read_failed" | "thread_open" |
-    "pickup_finished" | "pickup_empty" | "pickup_list_failed" |
-    "pickup_rate_limit" | "pickup_step_failed";
-  /** One line per point that has a link, or -. In a pick-up: its report, or
-   * the repository when there is no point to report. */
+  /** What the run did with the points. */
+  result: "linked" | "reply_unposted" | "read_failed" | "thread_open";
+  /** One line per point that has a link, or -. */
   links: string;
   /** The failed command, or -. */
   command: string;
@@ -41,18 +38,6 @@ ${links}`;
       resolve it, or fix the access, then run again.
 result: ${result}
 links:
-${links}`;
-    case "pickup_finished": return `${links}`;
-    case "pickup_empty": return `No pending points in ${links}.`;
-    case "pickup_list_failed": return `The points of ${links} could not be
-      listed. Failed command: ${command}. Error: ${error_text}. Run code:
-      ${run_code}. Next: fix that cause, then run pick-up again.`;
-    case "pickup_rate_limit": return `stopped: rate limit. Failed command:
-      ${command}. Error: ${error_text}. Run code: ${run_code}. Next: run
-      pick-up again later.
-${links}`;
-    case "pickup_step_failed": return `Some points failed. Failed command:
-      ${command}. Error: ${error_text}. Run code: ${run_code}.
 ${links}`;
   }
 }

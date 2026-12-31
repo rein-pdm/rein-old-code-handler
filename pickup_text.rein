@@ -1,54 +1,43 @@
-import { endText } from "./errors";
-
 interface Input {
-  /** The repository of the run. */
-  repo: string;
-  /** How the run ended. */
+  /** What the pick-up run did with the points. */
   result: "pickup_finished" | "pickup_empty" | "pickup_list_failed" |
-    "pickup_rate_limit" | "pickup_step_failed";
-  /** The counts line. */
-  counts: string;
-  /** The done points, or -. */
-  done: string;
-  /** The skipped points, or -. */
-  skipped: string;
-  /** The points with no pull request and no issue, or -. */
-  run_failed: string;
-  /** The points with a failed record command, or -. */
-  edit_failed: string;
-  /** The unreadable record lines, or -. */
-  unreadable: string;
-  /** The points not tried, or -. */
-  not_tried: string;
-  /** The failed commands, or -. */
+    "pickup_rate_limit" | "pickup_not_made" | "pickup_edit_failed" |
+    "pickup_record_unreadable";
+  /** One line per point with a report, or the repository when there is none. */
+  links: string;
+  /** The failed command, or -. */
   command: string;
-  /** Their errors, or -. */
+  /** The cause of the failure, or -. */
   error_text: string;
-  /** Their run code, or -. */
+  /** The run code, or -. */
   run_code: string;
 }
 
-/** The end text of a pick-up run: one list per outcome, with its next step. */
-export default function pickupText({ repo, result, counts, done, skipped,
-  run_failed, edit_failed, unreadable, not_tried, command, error_text,
+/** The end text of a pick-up run, with the next step of each list. */
+export default function pickupText({ result, links, command, error_text,
   run_code }: Input) {
-  if (result === "pickup_empty" || result === "pickup_list_failed") {
-    return endText(result=result, links=repo, command=command,
-      error_text=error_text, run_code=run_code);
+  switch (result) {
+    case "pickup_empty": return `No pending points on merged pull requests in
+      ${links}.`;
+    case "pickup_list_failed": return `The points of ${links} could not be
+      listed. Failed command: ${command}. Error: ${error_text}. Run code:
+      ${run_code}. Next: fix that cause, then run pick-up again.`;
+    case "pickup_finished":
+    case "pickup_rate_limit":
+    case "pickup_not_made":
+    case "pickup_edit_failed":
+    case "pickup_record_unreadable": return `Next steps by list.
+skipped: too many open pull requests or issues; close or merge some,
+then run pick-up again.
+not made: fix the cause, then run pick-up again.
+record not updated: run pick-up again; it does not open a second pull request
+or issue for the same point.
+unreadable: fix the line on the record by hand, in the form
+"- <number> pending | <owner/repo> <file>:<line> | <point> | <why>".
+not tried: a rate limit stops the run; run pick-up again later.
+Failed command: ${command}. Error: ${error_text}. Run code: ${run_code}.
+result: ${result}
+links:
+${links}`;
   }
-
-  return endText(result=result, links=`${counts}
-done:
-${done}
-skipped, no free slot (next: run pick-up again when a slot frees):
-${skipped}
-not made (next: fix the cause, then run pick-up again):
-${run_failed}
-record not updated (next: run pick-up again; its title search finds a made
-item):
-${edit_failed}
-unreadable (next: fix the line on the record by hand):
-${unreadable}
-not tried (next: run pick-up again):
-${not_tried}`, command=command, error_text=error_text, run_code=run_code);
 }

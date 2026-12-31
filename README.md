@@ -6,7 +6,7 @@ Each point gets a pull request through the `code` program, an issue when a pull 
 
 ## Pick up recorded points
 
-A point with no pull request and no issue waits in one comment on its pull request. After the merge, when the repository has room for a new pull request or issue again, start this run yourself. Nothing starts it for you:
+A point with no pull request and no issue waits in one comment on its pull request. A pick-up reads the records of your login and of logins with write access to the repository. After the merge, when the repository has room for a new pull request or issue again, start this run yourself. Nothing starts it for you:
 
 ```sh
 rein start ~/.config/rein/programs/npm/node_modules/old-code-handler/pickup.rein --input repo=owner/repo

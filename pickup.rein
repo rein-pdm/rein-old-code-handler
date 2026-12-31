@@ -28,32 +28,33 @@ export default async function main({ repo }: Input) {
     old-code-handler shows it). A command failed when it exits non-zero, or
     when the code or issue step makes nothing: keep its command and error.
     1. S pending ${repo}. It failed: result pickup_list_failed. Exit 0 and no
-    line: result pickup_empty. A line is <PR> <id> <record line>, or
-    unreadable <link> <line>.
-    2. For each point, in the order given, one at a time:
+    line: result pickup_empty. Both give report ${repo}. A line is <PR> <id>
+    <record line>, or unreadable <link> <reason> run <code> <line>, which goes
+    in the report as the whole row.
+    2. For each point, in order, one at a time:
     a. S title ${repo} "[old-code <PR>/<id>]". A link: S state ${repo} <PR>
     <id> done <link>, and the point is done.
-    b. S cap ${repo}. full: the point is skipped. Only ok goes on.
-    c. S state ${repo} <PR> <id> progress. It failed: no run for this point.
+    b. S cap ${repo}. full: skip the point. Only ok goes on.
+    c. S state ${repo} <PR> <id> progress. It failed: no run for the point.
     d. rein start code on ${repo}, from the default branch tip, with a
     ~/.cache task file of the point and the title "[old-code <PR>/<id>]". No
     pull request: open an issue with that title. Its body starts "🤖 Opened by
     <owner>'s Agent:" (<owner>: the name from gh api user, else its login) and
     says why there is no pull request.
-    e. A link: S state ${repo} <PR> <id> done <link>. No link: the point is in
-    run_failed; then S state ${repo} <PR> <id> failed.
-    A failed title, cap or state command puts the point in edit_failed, never
-    in done or skipped. A rate limit stops the run: result pickup_rate_limit,
-    and the points not yet tried go in not_tried.`);
+    e. A link: S state ${repo} <PR> <id> done <link>. No link: the point is not
+    made; then S state ${repo} <PR> <id> failed.
+    A failed title, cap or state command puts the point in record not updated.
+    A rate limit stops the run: result pickup_rate_limit. The report lists each
+    point done with its link, then the lists skipped, not made, record not
+    updated, unreadable and not tried, with their points.`);
 
-  /** Which commands of the pick-up run failed? */
+  /** Which commands of the run failed? */
   const failed: Failure = await request(`Answer the Failure struct for the
-    failed commands of the pick-up of ${repo}. With none, each field is -. With
-    more than one, join the values of a field with ", then ", in point order.`);
+    failed commands of the pick-up of ${repo}. With none, each field is -.
+    With more than one, join the values of a field with ", then ", in point
+    order.`);
 
-  return pickupText(repo=repo, result=run.result, counts=run.counts,
-    done=run.done, skipped=run.skipped, run_failed=run.run_failed,
-    edit_failed=run.edit_failed, unreadable=run.unreadable,
-    not_tried=run.not_tried, command=failed.command,
-    error_text=failed.error_text, run_code=failed.run_code);
+  return pickupText(result=run.result, links=run.report,
+    command=failed.command, error_text=failed.error_text,
+    run_code=failed.run_code);
 }
