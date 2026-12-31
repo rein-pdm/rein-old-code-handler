@@ -20,6 +20,10 @@ interface Input {
  * new review round. A fault that the pull request adds is fixed on it.
  * Owner rule (2026-12-28): with no issue either, the point goes on the record
  * comment of the pull request. The run never waits for a free slot.
+ * scripts/record.sh owns that record: its markers, line format, states and
+ * point ids (numbers, unique in one record). The record is the only state; an
+ * unresolved thread and reply_unposted are the trace of a record that could
+ * not be posted.
  * The end text is "result: <result>", then "links:" and one line per point
  * with a link, or -, which a caller copies into its binding: result linked,
  * reply_unposted, read_failed or thread_open. When the result is not linked,
@@ -41,19 +45,21 @@ export default async function main({ pr, points, answer }: Input) {
     from: ${pr}". Answer its hand_off false. Take its pull request link.
     4. When a pull request is not possible (a secret, account, paid service or
     product decision, 10 or more open pull requests, or a code run that ends
-    with no link), open an issue for the group. Its body starts "🤖 Opened by
-    <owner>'s Agent:" where in that header line <owner> is the output of
-    gh api user -q .login, and says why there is no pull request.
+    with no link), open an issue for the group. First run scripts/record.sh
+    header (in this program's folder). The issue body starts with the line it
+    prints, and says why there is no pull request. When it fails or prints
+    nothing, open no issue and answer read_failed.
     When no issue can be opened
     either (the open-issue limit, or the issue step refuses), put each point
-    on the one "🤖 Old code record:" comment of ${pr}, with its file, its line
-    and why there is no pull request.
-    Reuse that comment when one exists (gh api --paginate
-    repos/<owner>/<repo>/issues/<number>/comments), else post it once. Its
-    link is the link of each such point.
+    on the one record comment of ${pr}: write one line per point,
+    "<owner/repo> <file>:<line> | <point> | <why there is no pull request>",
+    to a ~/.cache file, then run scripts/record.sh add <owner/repo> <number>
+    <file> (in the folder of this program, rein list -l old-code-handler shows
+    it). It prints the record link, the link of each such point.
     Answer result: linked when every point has its link; reply_unposted when
-    the record comment could not be posted; read_failed when a pull request,
-    an issue or a comment could not be read. In each result, give the links
+    the record comment could not be posted; read_failed when the gh login, a
+    pull request, an issue or a comment could not be read.
+    In each result, give the links
     already made.`);
 
   if (split.result === "linked") {

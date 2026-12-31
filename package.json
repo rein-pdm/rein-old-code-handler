@@ -1,6 +1,6 @@
 {
   "name": "old-code-handler",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Move each Critical review point in old code off a pull request, so it never blocks the merge.",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,

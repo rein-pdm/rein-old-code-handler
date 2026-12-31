@@ -1,7 +1,10 @@
 interface Input {
-  /** What the run did with the points. */
-  result: "linked" | "reply_unposted" | "read_failed" | "thread_open";
-  /** One line per point that has a link, or -. */
+  /** What the run, or a pick-up run, did with the points. */
+  result: "linked" | "reply_unposted" | "read_failed" | "thread_open" |
+    "pickup_finished" | "pickup_empty" | "pickup_list_failed" |
+    "pickup_rate_limit" | "pickup_not_made" | "pickup_edit_failed" |
+    "pickup_record_unreadable";
+  /** Points with links, or -. In a pick-up: the report or repo. */
   links: string;
   /** The failed command, or -. */
   command: string;
@@ -27,7 +30,7 @@ ${links}`;
 result: ${result}
 links:
 ${links}`;
-    case "read_failed": return `A read of a pull request, issue, comment or
+    case "read_failed": return `A read of gh login, a PR, issue, comment or
       thread failed. Failed command: ${command}. Error: ${error_text}. Run
       code: ${run_code}. Next: fix that cause, then run again.
 result: ${result}
@@ -36,6 +39,20 @@ ${links}`;
     case "thread_open": return `A thread could not be resolved. Failed
       command: ${command}. Error: ${error_text}. Run code: ${run_code}. Next:
       resolve it, or fix the access, then run again.
+result: ${result}
+links:
+${links}`;
+    case "pickup_empty": return `No pending points on merged PRs in ${links}.`;
+    case "pickup_list_failed": return `The points of ${links} were not listed.
+      Command: ${command}. Error: ${error_text}. Run code: ${run_code}. Retry.`;
+    case "pickup_finished": case "pickup_rate_limit": case "pickup_not_made":
+    case "pickup_edit_failed":
+    case "pickup_record_unreadable": return `Next steps by list.
+skipped: close open PRs or issues. not tried: wait for the rate limit.
+not made or record not updated: fix the cause. Then run pick-up again.
+unreadable: fix the line on the record by hand, in the form
+"- <number> pending | <owner/repo> <file>:<line> | <point> | <why>".
+Failed command: ${command}. Error: ${error_text}. Run code: ${run_code}.
 result: ${result}
 links:
 ${links}`;
