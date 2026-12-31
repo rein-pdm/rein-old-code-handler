@@ -34,7 +34,7 @@ walk() { # walk <name> <want> <split result> <has links> [resolve result]
   got=$(printf '%s' "$out" | jq -r 'if .kind == "done"
     then .instruction | gsub("\\s+"; " ")
     elif .kind == "error" then "rein error: \(.message)"
-    else .key end')
+    else .key end') || { fail "$name: rein step printed no JSON: '$out'. Fix main.rein or the rein install, then run this again."; return; }
   if [ "$got" = "$want" ]; then echo "ok   $name"; else
     fail "$name: want '$want', got '$got'. Fix the .rein file of that step."
   fi
