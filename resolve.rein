@@ -37,10 +37,8 @@ export default async function resolve({ pr, links, answer, split, command,
     code with a line above, else "🤖 Old code: moved to <links>", so the next
     run fixes the rest. Always put each point and its moved-to link in that
     comment. A Critical point of the review that no line names is not old code
-    with a link. Answer links: the lines above. Answer result: linked when all
-    threads and comments are done; thread_open when a thread is still open;
-    reply_unposted when a 🤖 reply or comment could not be posted; read_failed
-    when a thread or comment could not be read.`);
+    with a link. Answer links: the lines above. Answer result: as the doc of
+    the Result field says.`);
 
   if (moved.result === "linked") {
     return endText(result=split, links=links, command=command,
