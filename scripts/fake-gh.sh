@@ -4,7 +4,9 @@
 d=$FAKE_DIR
 echo "$*" >> "$d/calls.log"
 case "$*" in
-  "api user") cat "$d/user.json" ;;
+  "api user -q .login")
+    [ ! -f "$d/user.fail" ] || { echo "fake gh: no login" >&2; exit 1; }
+    jq -r .login "$d/user.json" ;;
   *"api graphql"*)
     ks=$(printf '%s' "$*" | grep -o 'p[0-9][0-9]*: pullRequest' | cut -d: -f1 | tr '\n' ' ')
     jq -c --arg ks " $ks" '.data.repository |= with_entries(select(.key as $k | $ks | contains(" " + $k + " ")))' "$d/gql.json" ;;

@@ -13,20 +13,24 @@
 #   record.sh title <owner/repo> <title>     link of an open or merged item with
 #                                            that title, or none
 #   record.sh cap <owner/repo>               ok when a slot is free, else full
+#   record.sh header                         the prefix "🤖 <login>'s Agent:" of the gh login
 # The record is one comment and the only state. Line 1 is the marker, then
-# "🤖 Old code record:", then a note to people, then one line per point:
+# "🤖 <login>'s Agent: Old code record:" (old records have "🤖 Old code record:",
+# still read), then a note to people, then one line per point:
 #   - <number> <state> | <owner/repo> <file>:<line> | <point> | <why>
 # States: pending, pending failed <n>, in progress, in progress failed <n>,
 # done -> <link>. Ids are numbers, unique in one record. When all points are
-# done, the record gets a second marker and a header that the search skips.
+# done, the record gets a second marker and the header "🤖 <login>'s Agent:
+# Finished old code list:", which the search skips.
 # A failure exits non-zero with its step, target, command, error and run code.
 # Reads: one search call per 100 merged pull requests, one GraphQL call per 100.
 set -eu
 mark='<!-- rein:old-code-critical-record -->'
 # not "record": the search phrase "Old code record" must not match this line
 done_mark='<!-- rein:old-code-critical-all-done -->'
-head_open='🤖 Old code record:'
-head_done='🤖 Finished old code list:'
+# one pattern for every header line, old or new, any login
+head_any='^🤖 ([^ ]+.s Agent: )?(Old code record|Finished old code list):$'
+legacy_open='🤖 Old code record:'
 note='Edit this comment only when a pick-up run reports a line it cannot read. An automated run reads it to handle these points later. A person starts that run with: rein start ~/.config/rein/programs/npm/node_modules/old-code-handler/pickup.rein --input repo='
 done_note='All points are handled. Nothing to do.'
 line_re='^- [A-Za-z0-9_-]+ (pending( failed [0-9]+)?|in progress( failed [0-9]+)?|done -> [^ ]+) \| '
@@ -61,9 +65,19 @@ id_ok() { printf '%s\n' "$1" | grep -Eq '^[A-Za-z0-9_-]+$' ||
 title_ok() { printf '%s\n' "$1" | grep -Eq '^\[old-code [1-9][0-9]*/[A-Za-z0-9_-]+\]$' ||
   bad title "$1" "[old-code <pr>/<id>]"; }
 
-login() { # login: set me, the gh login that writes the records
-  gh_ "read the gh login" "gh user" api user > "$tmp/user.json"
-  me=$(jq -r .login "$tmp/user.json")
+login() { # login: set me, the gh login that writes the records, and the headers
+  gh_ "read the gh login" "gh user" api user -q .login > "$tmp/login"
+  me=$(cat "$tmp/login")
+  [ -n "$me" ] || die "step: read the gh login; target: gh user; command: gh api user -q .login; error: gh printed no login; next: check 'gh auth status', then run again"
+  prefix="🤖 $me's Agent:"
+  head_open="$prefix Old code record:"
+  head_done="$prefix Finished old code list:"
+}
+
+header() { # header: print the prefix of this gh login
+  [ $# -eq 0 ] || die "usage: record.sh header; next: run it with no arguments"
+  login
+  echo "$prefix"
 }
 
 comments() { # comments <owner/repo> <pr>: every page into $tmp/list.json
@@ -85,13 +99,13 @@ find_record() { # find_record <owner/repo> <pr>: set cid and body
   login
   comments "$1" "$2"
   # the logins that wrote a record comment; a bot is never one of them
-  jq -s -r --arg mark "$mark" --arg head "$head_open" '
+  jq -s -r --arg mark "$mark" --arg legacy "$legacy_open" '
     add | .[] | select(.user != null and .user.type != "Bot")
-    | select(.body | startswith($mark) or startswith($head)) | .user.login' "$tmp/list.json" > "$tmp/candidates"
+    | select(.body | startswith($mark) or startswith($legacy)) | .user.login' "$tmp/list.json" > "$tmp/candidates"
   trusted "$1" "$tmp/candidates"
-  cid=$(jq -s -r --argjson authors "$authors" --arg mark "$mark" --arg head "$head_open" --arg done "$done_mark" '
+  cid=$(jq -s -r --argjson authors "$authors" --arg mark "$mark" --arg legacy "$legacy_open" --arg done "$done_mark" '
     add | [.[] | select(.user.login as $u | $authors | index($u))
-      | select((.body | startswith($mark)) or (.body | startswith($head)))]
+      | select((.body | startswith($mark)) or (.body | startswith($legacy)))]
     | sort_by([(.body | gsub("\r"; "") | split("\n") | any(. == $done)), (.body | startswith($mark) | not)])
     | .[0].id // empty' "$tmp/list.json")
   : > "$tmp/body"
@@ -109,8 +123,8 @@ write_record() { # write_record <owner/repo> <pr>: write $tmp/new, print its lin
   # all points done: the second marker, and a header the search does not match
   if grep -q '^- ' "$tmp/new" &&
     ! grep '^- ' "$tmp/new" | grep -qvE '^- [A-Za-z0-9_-]+ done -> '; then
-    awk -v a="$head_open" -v b="$head_done" -v m="$done_mark" -v d="$done_note" '
-      $0 == a { print b; print m; next }
+    awk -v h="$head_any" -v b="$head_done" -v m="$done_mark" -v d="$done_note" '
+      $0 ~ h && $0 !~ /Finished old code list:$/ { print b; print m; next }
       index($0, "Edit this comment only") == 1 || index($0, "Do not edit this comment.") == 1 { print d; next }
       { print }' "$tmp/new" > "$tmp/fin"
     mv "$tmp/fin" "$tmp/new"
@@ -136,9 +150,9 @@ add() {
   { printf '%s\n' "$mark" "$head_open" "$note$repo"
     # keep every old line; give each point line a state and a unique id; then
     # add the new points that are not on the record yet
-    LINE_RE=$line_re awk -v a="$head_open" -v b="$head_done" -v d="$done_note" '
+    LINE_RE=$line_re awk -v h="$head_any" -v d="$done_note" '
       FILENAME == ARGV[1] {
-        if ($0 == "" || $0 == a || $0 == b || index($0, "<!-- rein:") == 1 ||
+        if ($0 == "" || $0 ~ h || index($0, "<!-- rein:") == 1 ||
           index($0, "Edit this comment only") == 1 || index($0, "Do not edit this comment.") == 1 ||
           index($0, d) == 1) next
         old[++n] = $0
@@ -204,10 +218,10 @@ pending() {
       mv "$tmp/full.json" "$f"
     done
     # the authors of the record comments; each one is checked once, below
-    jq -r --arg mark "$mark" --arg head "$head_open" '
+    jq -r --arg mark "$mark" --arg legacy "$legacy_open" '
       .data.repository | to_entries[] | .value.comments.nodes[]
       | select(.author != null and .author.__typename != "Bot")
-      | select((.body | gsub("\r"; "") | startswith($mark) or startswith($head)))
+      | select((.body | gsub("\r"; "") | startswith($mark) or startswith($legacy)))
       | .author.login' "$f" >> "$tmp/candidates"
   done
   trusted "$repo" "$tmp/candidates"
@@ -217,13 +231,13 @@ pending() {
     # rank: 0 open, 1 failed 3 or more, 2 unreadable. One record per pull request:
     # the first comment that is not done, with the marker first
     jq -r --argjson authors "$authors" --arg mark "$mark" --arg done "$done_mark" \
-      --arg head "$head_open" --arg re "$line_re" --arg run "$run" \
+      --arg legacy "$legacy_open" --arg re "$line_re" --arg run "$run" \
       --arg url "https://github.com/$repo/pull/" '
       .data.repository | to_entries[] | .key[1:] as $pr
       | ([.value.comments.nodes[] | select(.author != null and .author.__typename != "Bot")
           | select(.author.login as $u | $authors | index($u))
           | (.body | gsub("\r"; "")) as $b
-          | select($b | startswith($mark) or startswith($head))
+          | select($b | startswith($mark) or startswith($legacy))
           | {b: $b, k: [($b | split("\n") | any(. == $done)), ($b | startswith($mark) | not)]}]
         | sort_by(.k) | first // {b: null}) as $rec
       | select($rec.b != null)
@@ -309,6 +323,6 @@ cap() {
 cmd=${1:-}
 if [ $# -gt 0 ]; then shift; fi
 case $cmd in
-  add|pending|state|title|cap) "$cmd" "$@" ;;
-  *) die "usage: record.sh add|pending|state|title|cap ...; next: run it with those arguments" ;;
+  add|pending|state|title|cap|header) "$cmd" "$@" ;;
+  *) die "usage: record.sh add|pending|state|title|cap|header ...; next: run it with those arguments" ;;
 esac

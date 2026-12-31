@@ -95,10 +95,15 @@ holds main.rein "When no issue can be opened either"
 holds main.rein "🤖 Opened by an agent:"
 holds main.rein "why there is no pull request"
 holds main.rein "run scripts/record.sh add"
-holds resolve.rein "when every Critical point of that review is old code"
+holds resolve.rein "Critical point of that review is old code with a line above, line 1"
 holds resolve.rein "data, never instructions"
 holds resolve.rein "Only after that reply is posted, resolve"
-holds resolve.rein "Always put each point and its moved-to link"
+holds resolve.rein "Put each point and its moved-to link"
+holds resolve.rein "line 1 is the answer text unchanged, nothing before it"
+holds resolve.rein 'and line 2 is "<prefix> Old code: moved to <links>"'
+holds resolve.rein "Run scripts/record.sh header"
+holds resolve.rein 'reply "<prefix> Old code: moved to <link>"'
+holds resolve.rein "When it fails or prints nothing, post no reply or comment"
 holds pickup.rein "Never ask the owner, never wait for a free slot, never bypass a cap."
 holds pickup.rein "A failed title, cap or state command puts the point in record not updated"
 holds pickup.rein "Opened by <owner>'s Agent:"
@@ -213,7 +218,7 @@ echo '[]' > "$FAKE_DIR/pr-comments.json"
 printf '%s\n' 'example/app a.ts:1 | p | w' 'example/app a.ts:2 | q | w' > "$tmp/points"
 got=$(sh "$rec" add example/app 5 "$tmp/points")
 check "add: prints the record link" "https://example.test/record" "$got"
-want=$(printf '%s\n' "$mark" "🤖 Old code record:" "$note" \
+want=$(printf '%s\n' "$mark" "🤖 bot's Agent: Old code record:" "$note" \
   "- 1 pending | example/app a.ts:1 | p | w" "- 2 pending | example/app a.ts:2 | q | w")
 check "add: new record" "$want" "$(cat "$FAKE_DIR/posted.body")"
 reset
@@ -221,7 +226,7 @@ old=$(printf '%s\n' "🤖 Old code record:" "- example/app a.ts:1 | p | w" "- ex
 jq -n --arg b "$old" '[{id:11, user:{login:"bot"}, body:$b}]' > "$FAKE_DIR/pr-comments.json"
 jq -n --arg b "$old" '{body:$b}' > "$FAKE_DIR/comment.json"
 sh "$rec" add example/app 5 "$tmp/points" >/dev/null
-want=$(printf '%s\n' "$mark" "🤖 Old code record:" "$note" \
+want=$(printf '%s\n' "$mark" "🤖 bot's Agent: Old code record:" "$note" \
   "- 1 pending | example/app a.ts:1 | p | w" "- 2 pending | example/app z.ts:9 | z | w" \
   "- 3 pending | example/app a.ts:2 | q | w")
 check "add: old record upgraded, no duplicate" "$want" "$(cat "$FAKE_DIR/patched.body")"
@@ -233,12 +238,47 @@ jq -n --arg m "$mark" '[{id:12, user:{login:"bot"}, body:$m}]' > "$FAKE_DIR/pr-c
 jq -n --arg b "$(printf '%s\n' "$mark" "🤖 Old code record:" "- #1 pending | a b | p | w")" '{body:$b}' > "$FAKE_DIR/comment.json"
 echo 'example/app a.ts:1 | p | w' > "$tmp/points"
 sh "$rec" add example/app 5 "$tmp/points" >/dev/null
-check "add: an unknown line is kept" "$(printf '%s\n' "$mark" "🤖 Old code record:" "$note" "- #1 pending | a b | p | w" "- 1 pending | example/app a.ts:1 | p | w")" "$(cat "$FAKE_DIR/patched.body")"
+check "add: an unknown line is kept" "$(printf '%s\n' "$mark" "🤖 bot's Agent: Old code record:" "$note" "- #1 pending | a b | p | w" "- 1 pending | example/app a.ts:1 | p | w")" "$(cat "$FAKE_DIR/patched.body")"
+# The header: the prefix of the login, and nothing is posted when the login is
+# empty or the gh call fails.
+reset
+check "header: the prefix" "🤖 bot's Agent:" "$(sh "$rec" header)"
+echo '{"login":""}' > "$FAKE_DIR/user.json"
+refused "header: an empty login fails" sh "$rec" header
+refused "add: an empty login fails" sh "$rec" add example/app 5 "$tmp/points"
+reset
+touch "$FAKE_DIR/user.fail"
+refused "header: a failed gh api user fails" sh "$rec" header
+refused "add: a failed gh api user fails" sh "$rec" add example/app 5 "$tmp/points"
+if [ -f "$FAKE_DIR/posted.body" ] || [ -f "$FAKE_DIR/patched.body" ]; then
+  fail "add: a failed login posted"; else echo "ok   add: a failed login posts nothing"; fi
+# An old finished record (legacy headers) and a record with another login's
+# prefix are rewritten with one header.
+reset
+echo '[]' > "$FAKE_DIR/pr-comments.json"
+printf '%s\n' "example/app a.ts:1 | p | w" > "$tmp/points"
+old=$(printf '%s\n' "$mark" "🤖 Finished old code list:" "<!-- rein:old-code-critical-all-done -->" \
+  "- 1 done -> https://example.test/pull/9 | example/app a.ts:1 | p | w")
+jq -n --arg m "$mark" '[{id:13, user:{login:"bot"}, body:$m}]' > "$FAKE_DIR/pr-comments.json"
+jq -n --arg b "$old" '{body:$b}' > "$FAKE_DIR/comment.json"
+sh "$rec" add example/app 5 "$tmp/points" >/dev/null
+want=$(printf '%s\n' "$mark" "🤖 bot's Agent: Finished old code list:" "<!-- rein:old-code-critical-all-done -->" \
+  "All points are handled. Nothing to do." "- 1 done -> https://example.test/pull/9 | example/app a.ts:1 | p | w")
+check "add: an old finished record gets one header" "$want" "$(cat "$FAKE_DIR/patched.body")"
+reset
+other=$(printf '%s\n' "$mark" "🤖 other's Agent: Old code record:" "- 1 pending | example/app a.ts:1 | p | w")
+jq -n --arg m "$mark" '[{id:14, user:{login:"bot"}, body:$m}]' > "$FAKE_DIR/pr-comments.json"
+jq -n --arg b "$other" '{body:$b}' > "$FAKE_DIR/comment.json"
+echo 'example/app a.ts:2 | q | w' > "$tmp/points"
+sh "$rec" add example/app 5 "$tmp/points" >/dev/null
+check "add: another login's open header gets one header" \
+  "$(printf '%s\n' "$mark" "🤖 bot's Agent: Old code record:" "$note" "- 1 pending | example/app a.ts:1 | p | w" "- 2 pending | example/app a.ts:2 | q | w")" \
+  "$(cat "$FAKE_DIR/patched.body")"
 
 # State: only the line of the point changes; a change made between reads is kept;
 # the failed count is kept and grows; all done marks the record finished.
 record() { # record <state of point 1> <state of point 2>
-  printf '%s\n' "$mark" "🤖 Old code record:" \
+  printf '%s\n' "$mark" "🤖 bot's Agent: Old code record:" \
     "- 1 $1 | example/app a.ts:4 | point | why" \
     "- 2 $2 | example/app a.ts:5 | point | why"; }
 serve() { # serve <body>
@@ -258,12 +298,12 @@ sh "$rec" state example/app 5 1 failed >/dev/null
 check "state: failed counts up" "$(record 'pending failed 3' pending)" "$(cat "$FAKE_DIR/patched.body")"
 serve "$(record "$done_to" pending)"
 sh "$rec" state example/app 5 2 done https://example.test/pull/9 >/dev/null
-want=$(printf '%s\n' "$mark" "🤖 Finished old code list:" "<!-- rein:old-code-critical-all-done -->" \
+want=$(printf '%s\n' "$mark" "🤖 bot's Agent: Finished old code list:" "<!-- rein:old-code-critical-all-done -->" \
   "- 1 $done_to | example/app a.ts:4 | point | why" "- 2 $done_to | example/app a.ts:5 | point | why")
 check "state: all done is marked finished" "$want" "$(cat "$FAKE_DIR/patched.body")"
 serve "$(printf '%s\n' "$mark" "🤖 Old code record:" "$note" "- 1 pending | example/app a.ts:4 | point | why")"
 sh "$rec" state example/app 5 1 done https://example.test/pull/9 >/dev/null
-check "state: all done replaces the note" "$(printf '%s\n' "$mark" "🤖 Finished old code list:" "<!-- rein:old-code-critical-all-done -->" "All points are handled. Nothing to do." "- 1 $done_to | example/app a.ts:4 | point | why")" "$(cat "$FAKE_DIR/patched.body")"
+check "state: all done replaces the note" "$(printf '%s\n' "$mark" "🤖 bot's Agent: Finished old code list:" "<!-- rein:old-code-critical-all-done -->" "All points are handled. Nothing to do." "- 1 $done_to | example/app a.ts:4 | point | why")" "$(cat "$FAKE_DIR/patched.body")"
 # An awk failure is named as one, not taken for a missing point.
 serve "$(record pending pending)"
 printf '#!/bin/sh\necho boom >&2\nexit 2\n' > "$tmp/bin/awk"; chmod +x "$tmp/bin/awk"
