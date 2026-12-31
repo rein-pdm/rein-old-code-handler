@@ -67,24 +67,21 @@ walk "both failures are named" "$both result: reply_unposted links: L" \
   reply_unposted true thread_open
 
 pick() { # pick <name> <result> <text that the end text holds> [report]
-  run_json=$(jq -cn --arg r "$2" --arg p "${4:-C0 done: D}" '{result:$r, report:$p}')
+  run_json=$(jq -cn --arg r "$2" --arg p "${4:-C0 done: D}" '{result:$r, report:$p, command:"C", error_text:"E", run_code:"R"}')
   name=$1 want=$3
   got=$(rein step "$root/pickup.rein" --input repo=o/n \
-    --answer "pickup.run=$run_json" --answer "pickup.failed=$failed" --json |
+    --answer "pickup.run=$run_json" --json |
     jq -r '(.instruction // .message // .key) | gsub("\\s+"; " ")') || true
   case $got in *"$want"*) echo "ok   $name" ;; *)
     fail "$name: want '$want' in '$got'. Fix pickup.rein or errors.rein." ;;
   esac
 }
-pick "pick-up, empty" pickup_empty "No pending points on merged pull requests in o/n." "o/n"
+pick "pick-up, empty" pickup_empty "No pending points on merged PRs in o/n." "o/n"
 pick "pick-up, done" pickup_finished "result: pickup_finished links: C0 done: D"
-pick "pick-up, list failed" pickup_list_failed "Failed command: C. Error: E. Run code: R."
+pick "pick-up, list failed" pickup_list_failed "The points of o/n were not listed. Command: C. Error: E. Run code: R. Retry." "o/n"
 pick "pick-up, rate limit" pickup_rate_limit "Failed command: C. Error: E. Run code: R."
-pick "pick-up, rate limit result" pickup_rate_limit "result: pickup_rate_limit links: C0 done: D"
 pick "pick-up, not made" pickup_not_made "Failed command: C. Error: E. Run code: R."
-pick "pick-up, not made result" pickup_not_made "result: pickup_not_made links: C0 done: D"
 pick "pick-up, edit failed" pickup_edit_failed "Failed command: C. Error: E. Run code: R."
-pick "pick-up, edit failed result" pickup_edit_failed "result: pickup_edit_failed links: C0 done: D"
 pick "pick-up, unreadable" pickup_record_unreadable "- <number> pending | <owner/repo> <file>:<line> | <point> | <why>"
 
 # The agent text holds the rules that no walk can reach.

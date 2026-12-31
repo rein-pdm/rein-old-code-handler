@@ -21,4 +21,14 @@ export default interface PickupResult {
    * updated line ends with its failed command, error and run code. Leave out an
    * empty list. */
   report: string;
+
+  /** The failed command of the class that result names, or -. With more than
+   * one, join them with ", then ", in point order. */
+  command: string;
+
+  /** The error of each command in command, in the same order, or -. */
+  error_text: string;
+
+  /** The run code of each command in command, in the same order, or -. */
+  run_code: string;
 }
