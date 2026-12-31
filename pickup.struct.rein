@@ -1,0 +1,34 @@
+/**
+ * What a pick-up run did with the open points of its records.
+ */
+export default interface PickupResult {
+  /** The first that matches: pickup_list_failed (points not listed);
+   * pickup_empty (no line to handle); pickup_rate_limit (a rate limit stopped
+   * the run); pickup_not_made (no pull request and no issue for a point);
+   * pickup_edit_failed (a title, cap or state command failed);
+   * pickup_record_unreadable (a record line could not be read); else
+   * pickup_finished. */
+  result: "pickup_finished" | "pickup_empty" | "pickup_list_failed" |
+    "pickup_rate_limit" | "pickup_not_made" | "pickup_edit_failed" |
+    "pickup_record_unreadable";
+  /** Line 1: "done <n>, skipped <n>, not made <n>, record not updated <n>,
+   * unreadable <n>, not tried <n>". Then each list that is not empty: its label
+   * on one line (done:, skipped:, not made:, record not updated:, unreadable:,
+   * not tried:), then one line per point with its pull request link and id. A
+   * done line has the made link. A record not updated line has the made link
+   * or -, and the state now on the record. An unreadable line is the whole
+   * unreadable row, with its reason and run code. Each not made and record not
+   * updated line ends with its failed command, error and run code. Leave out an
+   * empty list. */
+  report: string;
+
+  /** The failed command of the class that result names, or -. With more than
+   * one, join them with ", then ", in point order. */
+  command: string;
+
+  /** The error of each command in command, in the same order, or -. */
+  error_text: string;
+
+  /** The run code of each command in command, in the same order, or -. */
+  run_code: string;
+}
